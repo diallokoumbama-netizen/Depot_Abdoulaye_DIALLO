@@ -1,1 +1,41 @@
 :host { display: block; }
+
+.track-list { display: grid; gap: 0.75rem; }
+.search-form { display: grid; gap: 0.5rem; margin: 1rem 0; }
+.search-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.search-controls input { flex: 1 1 14rem; min-width: 0; }
+.pager { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+.pager button[aria-current="page"] { background: var(--primary, #1d755e); color: white; font-weight: 700; }
+.track-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--page-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.track-actions { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-left: auto; }
+.track-actions button { display: inline-flex; align-items: center; justify-content: center; min-width: 2.25rem; min-height: 2.25rem; padding: 0.45rem; }
+.action-icon { display: block; width: 1rem; height: 1rem; fill: currentColor; }
+.delete-button .action-icon { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
+.track-details { min-width: 0; }
+.track-details h3, .track-details p { margin: 0 0 0.2rem; overflow-wrap: anywhere; }
+.track-details p, .file-name { color: var(--muted); }
+.track-details h3 { font-size: 1rem; }
+.track-details p { font-size: 0.875rem; }
+.track-metadata { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+.metadata-badge { padding: 0.15rem 0.45rem; color: var(--muted); background: var(--card-bg); border: 1px solid var(--border); border-radius: 999px; font-size: 0.7rem; line-height: 1.3; }
+.audio-player { margin-top: 1.5rem; }
+.audio-player h3 { font-size: 1rem; }
+.audio-player audio { width: 100%; }
+.delete-button { background: #a33; }
+progress { display: block; width: 100%; height: 0.8rem; accent-color: #1d755e; }
+.error { color: #b42318; }
+.success { color: #18794e; }
+
+@media (max-width: 480px) {
+  .track-card { align-items: flex-start; flex-direction: column; }
+  .track-actions { align-self: flex-end; }
+}

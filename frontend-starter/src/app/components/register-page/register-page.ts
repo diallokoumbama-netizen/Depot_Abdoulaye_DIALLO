@@ -13,22 +13,32 @@ export class RegisterPageComponent {
   private readonly router = inject(Router);
 
   readonly error = signal('');
-  
+  readonly loading = signal(false);
+
   readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
-    password: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    password: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(8)] }),
   });
 
   submit(): void {
+    if (this.loading()) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.error.set('Vérifiez les champs requis et utilisez un mot de passe d’au moins 8 caractères.');
+      return;
+    }
+
     const values = this.form.getRawValue();
+    this.loading.set(true);
+    this.error.set('');
     this.auth.register(values.name, values.email, values.password).subscribe({
       next: () => {
-        console.debug('[RegisterPage] Inscription réussie');
+        this.loading.set(false);
         void this.router.navigateByUrl('/profile');
       },
       error: (error: { error?: { message?: string } }) => {
-        console.error('[RegisterPage] Échec de l’inscription', error);
+        this.loading.set(false);
         this.error.set(error.error?.message ?? 'Erreur d’inscription');
       },
     });

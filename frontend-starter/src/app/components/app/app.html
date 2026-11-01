@@ -6,7 +6,20 @@
   <nav aria-label="Navigation principale">
     <a routerLink="/tracks">Backing tracks</a>
     <a routerLink="/profile">Profil</a>
-    <a routerLink="/login">Connexion</a>
+    @if (auth.token()) {
+      <button type="button" (click)="logout()">Se déconnecter</button>
+    } @else {
+      <a routerLink="/login">Connexion</a>
+    }
+    <button
+      class="theme-toggle"
+      type="button"
+      (click)="toggleTheme()"
+      [attr.aria-pressed]="isDarkMode()"
+      [attr.aria-label]="isDarkMode() ? 'Activer le mode clair' : 'Activer le mode sombre'"
+    >
+      {{ isDarkMode() ? 'Mode clair' : 'Mode sombre' }}
+    </button>
   </nav>
 </header>
 

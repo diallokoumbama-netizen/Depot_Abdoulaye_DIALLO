@@ -13,6 +13,7 @@ export class LoginPageComponent {
   private readonly router = inject(Router);
 
   readonly error = signal('');
+  readonly loading = signal(false);
   readonly form = new FormGroup({
     email: new FormControl('demo@example.com', {
       nonNullable: true,
@@ -25,15 +26,24 @@ export class LoginPageComponent {
   });
 
   submit(): void {
+    if (this.loading()) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.error.set('Vérifiez les champs obligatoires et l’adresse email.');
+      return;
+    }
+
     const values = this.form.getRawValue();
+    this.loading.set(true);
+    this.error.set('');
     this.auth.login(values.email, values.password).subscribe({
       next: () => {
-        console.debug('[LoginPage] Connexion réussie');
+        this.loading.set(false);
         void this.router.navigateByUrl('/tracks');
       },
       error: (error: { error?: { message?: string } }) => {
-        console.error('[LoginPage] Échec de connexion', error);
-        this.error.set(error.error?.message ?? 'Erreur de connexion');
+        this.loading.set(false);
+        this.error.set(error.error?.message ?? 'Impossible de vous connecter');
       },
     });
   }

@@ -20,6 +20,13 @@
                         "styles": [
                             "src/styles.css"
                         ]
+                    },
+                    "configurations": {
+                        "development": {
+                            "optimization": false,
+                            "extractLicenses": true,
+                            "sourceMap": true
+                        }
                     }
                 },
                 "serve": {
@@ -36,5 +43,8 @@
                 }
             }
         }
+    },
+    "cli": {
+      "analytics": "9a110b6a-773b-44f9-a474-2328d72805aa"
     }
 }

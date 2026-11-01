@@ -40,6 +40,10 @@ const allowed = new Set([
   "audio/x-m4a",
 ]);
 
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /**
  * Crée un jeton JWT contenant uniquement l'identité nécessaire à l'API.
  * Le mot de passe n'est jamais placé dans le token. `sub` signifie subject
@@ -272,9 +276,16 @@ export function createApp() {
     try {
       const page = Math.max(1, Number(req.query.page) || 1);
       const limit = Math.min(20, Math.max(1, Number(req.query.limit) || 5));
+      const query = String(req.query.q || "").trim();
       const filter = { ownerId: req.auth.sub };
+      if (query) {
+        const search = { $regex: escapeRegex(query), $options: "i" };
+        filter.$or = [{ title: search }, { originalName: search }];
+      }
 
-      console.log(`[tracks] Lecture page=${page}, limit=${limit}, user=${req.auth.sub}`);
+      console.log(
+        `[tracks] Lecture page=${page}, limit=${limit}, search=${query ? "oui" : "non"}, user=${req.auth.sub}`,
+      );
 
       // La lecture des pistes et le comptage total sont parallélisés pour réduire la latence.
       // on utilise Promise.all pour exécuter les deux opérations en parallèle. 
