@@ -21,3 +21,16 @@
   margin: 0;
   color: var(--danger, #ff727d);
 }
+
+.balance {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.balance input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent, #d4fa57);
+}

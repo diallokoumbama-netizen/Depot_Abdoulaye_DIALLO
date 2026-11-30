@@ -46,3 +46,33 @@ Donner une identité visuelle de studio musical au frontend et mieux mettre en v
 3. Si le projet choisit le partage social, définir les règles public/privé et les parcours amis avant d’étendre le contrat HTTP et l’API.
 
 Ces pistes sont un plan de continuation, pas des fonctionnalités déjà livrées dans cette mission.
+
+---
+
+# Amélioration du lecteur audio (WebAudio) – option « Improve audio player » du TP4
+
+## Discussion préalable avec l'assistant IA
+- **Fonctionnalités** : forme d'onde, spectre temps réel, vu-mètres stéréo, balance, égaliseur, effets (delay, distorsion, filtre, reverb), bonus visuel.
+- **Interface** : un lecteur sous la liste des pistes, avec une zone de visualisation, une zone de contrôles et un panneau de réglages.
+- **Implémentation** : WebAudio API (graphe de nœuds), un service Angular pour l'audio (`AudioEngineService`), des composants pour l'affichage, aucun changement de backend.
+- **Découpage** : une mission par fonctionnalité, chacune avec ses tests et une section dans ce rapport.
+
+## Mission 1 – Architecture et branchement WebAudio
+- `AudioEngineService` crée l'`AudioContext` et le graphe `<audio> → source → AnalyserNode → sortie`.
+- `PlayerComponent` (`<app-player>`) affiche le lecteur (entrées `src` et `title`) ; `TracksPageComponent` l'utilise à la place de la balise `<audio>`.
+- Choix : le service est fourni par le composant (un moteur par lecteur, détruit avec lui) ; `createMediaElementSource` n'est appelé qu'une fois par élément `<audio>` ; le contexte, « suspended » au départ, est repris à l'événement `play`.
+- Tests : graphe construit, pas de double branchement, `resume` conditionnel, `dispose`, titre affiché, message d'erreur.
+
+## Mission 2 – Forme d'onde et analyseur de fréquences
+- `getWaveform()` et `getFrequencies()` lisent l'`AnalyserNode` ; `visualizer-draw.ts` transforme ces données en points et en hauteurs de barres (fonctions pures) ; `VisualizerComponent` dessine deux `<canvas>` avec `requestAnimationFrame`.
+- Choix : calcul séparé du dessin pour pouvoir le tester ; 2048 échantillons réduits à 600 points ; 48 barres sur la première moitié du spectre ; animation arrêtée dans `ngOnDestroy`.
+- Tests : positions des points, hauteurs de barres, dessin à chaque image, arrêt de l'animation.
+
+## Mission 3 – Vu-mètres stéréo et balance gauche/droite
+- Graphe : `source → StereoPanner (balance) → analyseur principal → sortie`, et `StereoPanner → ChannelSplitter → un analyseur par canal` (gauche, droite).
+- `audio-math.ts` : `rmsLevel` (niveau efficace d'un canal), `smoothLevel` (descente progressive de l'aiguille), `levelToPercent` (échelle en décibels, -60 dB → 0 %, 0 dB → 100 %), `clampBalance`, `balanceLabel`.
+- `VuMeterComponent` : deux barres (G et D) mises à jour à chaque image ; `PlayerComponent` : curseur de balance (-1 à 1) et bouton « Centrer ».
+- Choix : les vu-mètres sont placés après la balance pour refléter ce que l'on entend ; échelle en décibels, car l'oreille perçoit le volume de façon logarithmique ; la balance choisie avant le branchement est mémorisée puis appliquée.
+- Tests : graphe construit (panner, splitter, deux analyseurs), balance limitée à [-1, 1], niveaux gauche et droite mesurés séparément, calculs de `audio-math`, vu-mètres (mise à jour, descente progressive, arrêt de l'animation), curseur et bouton de balance.
+
+**Résultats des tests** : à compléter après `npm test`.

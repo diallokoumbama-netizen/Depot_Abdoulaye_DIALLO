@@ -1,0 +1,12 @@
+.meters { display: grid; gap: 0.45rem; }
+.meter { display: grid; grid-template-columns: 1.4rem 1fr; align-items: center; gap: 0.5rem; }
+.channel { font-size: 0.8rem; font-weight: 700; color: var(--muted, #aaa6b5); }
+.bar {
+  position: relative;
+  height: 0.7rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--success, #a7e7a5) 0%, var(--accent, #d4fa57) 70%, var(--danger, #ff777e) 100%);
+}
+/* Le masque recouvre la partie « vide » de la barre, depuis la droite. */
+.mask { position: absolute; top: 0; right: 0; bottom: 0; background: var(--input-bg, #191820); }

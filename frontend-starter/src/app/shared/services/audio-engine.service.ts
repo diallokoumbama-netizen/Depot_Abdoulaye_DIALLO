@@ -1,33 +1,60 @@
 import { Injectable, signal } from '@angular/core';
+import { clampBalance, rmsLevel } from '../utils/audio-math';
 
 /**
  * Gère le graphe WebAudio :
- *   <audio> → source → analyseur → sortie (haut-parleurs)
- * Les missions suivantes ajouteront des nœuds (balance, égaliseur, effets) entre la source et la sortie.
+ *
+ *   <audio> → source → balance (StereoPanner) ─┬→ analyseur (onde + spectre) → haut-parleurs
+ *                                              └→ séparateur de canaux ─┬→ analyseur gauche (vu-mètre G)
+ *                                                                       └→ analyseur droit  (vu-mètre D)
+ *
+ * Les missions suivantes ajouteront des nœuds (égaliseur, effets) dans ce même graphe.
  */
 @Injectable()
 export class AudioEngineService {
   private context?: AudioContext;
   private source?: MediaElementAudioSourceNode;
+  private panner?: StereoPannerNode;
+  private splitter?: ChannelSplitterNode;
+  private leftAnalyser?: AnalyserNode;
+  private rightAnalyser?: AnalyserNode;
   private attachedElement?: HTMLAudioElement;
 
   private timeData = new Uint8Array(0);
   private frequencyData = new Uint8Array(0);
+  private levelData = new Uint8Array(0);
 
   analyser?: AnalyserNode;
   readonly ready = signal(false);
+  /** Balance gauche/droite : -1 = tout à gauche, 0 = centre, 1 = tout à droite. */
+  readonly balance = signal(0);
 
   attach(element: HTMLAudioElement): void {
     // createMediaElementSource ne peut être appelé qu'une fois par élément <audio>
     if (this.attachedElement === element) return;
 
     this.context ??= new AudioContext();
-    this.source = this.context.createMediaElementSource(element);
-    this.analyser = this.context.createAnalyser();
+    const context = this.context;
+
+    this.source = context.createMediaElementSource(element);
+    this.panner = context.createStereoPanner();
+    this.panner.pan.value = this.balance();
+
+    this.analyser = context.createAnalyser();
     this.analyser.fftSize = 2048;
 
-    this.source.connect(this.analyser);
-    this.analyser.connect(this.context.destination);
+    this.splitter = context.createChannelSplitter(2);
+    this.leftAnalyser = context.createAnalyser();
+    this.leftAnalyser.fftSize = 256;
+    this.rightAnalyser = context.createAnalyser();
+    this.rightAnalyser.fftSize = 256;
+
+    this.source.connect(this.panner);
+    this.panner.connect(this.analyser);
+    this.analyser.connect(context.destination);
+    this.panner.connect(this.splitter);
+    this.splitter.connect(this.leftAnalyser, 0);
+    this.splitter.connect(this.rightAnalyser, 1);
 
     this.attachedElement = element;
     this.ready.set(true);
@@ -53,6 +80,17 @@ export class AudioEngineService {
     return this.frequencyData;
   }
 
+  /** Niveau sonore (0..1) de chaque canal, pour les vu-mètres. */
+  getLevels(): { left: number; right: number } {
+    return { left: this.readLevel(this.leftAnalyser), right: this.readLevel(this.rightAnalyser) };
+  }
+
+  setBalance(value: number): void {
+    const balance = clampBalance(value);
+    this.balance.set(balance);
+    if (this.panner) this.panner.pan.value = balance;
+  }
+
   /** Un AudioContext démarre « suspended » : il faut le reprendre après une action de l'utilisateur. */
   async resume(): Promise<void> {
     if (this.context?.state === 'suspended') await this.context.resume();
@@ -60,12 +98,27 @@ export class AudioEngineService {
 
   dispose(): void {
     this.source?.disconnect();
+    this.panner?.disconnect();
     this.analyser?.disconnect();
+    this.splitter?.disconnect();
     void this.context?.close();
     this.context = undefined;
     this.source = undefined;
+    this.panner = undefined;
     this.analyser = undefined;
+    this.splitter = undefined;
+    this.leftAnalyser = undefined;
+    this.rightAnalyser = undefined;
     this.attachedElement = undefined;
     this.ready.set(false);
+  }
+
+  private readLevel(analyser?: AnalyserNode): number {
+    if (!analyser) return 0;
+    if (this.levelData.length !== analyser.fftSize) {
+      this.levelData = new Uint8Array(analyser.fftSize);
+    }
+    analyser.getByteTimeDomainData(this.levelData);
+    return rmsLevel(this.levelData);
   }
 }

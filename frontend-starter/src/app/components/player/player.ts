@@ -1,10 +1,12 @@
-import { AfterViewInit, Component, ElementRef, inject, input, OnDestroy, signal, viewChild } from '@angular/core';
+import { AfterViewInit, Component, computed, ElementRef, inject, input, OnDestroy, signal, viewChild } from '@angular/core';
 import { AudioEngineService } from '../../shared/services/audio-engine.service';
+import { balanceLabel } from '../../shared/utils/audio-math';
 import { VisualizerComponent } from '../visualizer/visualizer';
+import { VuMeterComponent } from '../vu-meter/vu-meter';
 
 @Component({
   selector: 'app-player',
-  imports: [VisualizerComponent],
+  imports: [VisualizerComponent, VuMeterComponent],
   providers: [AudioEngineService],
   templateUrl: './player.html',
   styleUrl: './player.css',
@@ -16,6 +18,8 @@ export class PlayerComponent implements AfterViewInit, OnDestroy {
   readonly src = input.required<string>();
   readonly title = input('');
   readonly error = signal('');
+  readonly balance = this.engine.balance;
+  readonly balanceText = computed(() => balanceLabel(this.balance()));
 
   ngAfterViewInit(): void {
     this.engine.attach(this.audio().nativeElement);
@@ -28,6 +32,14 @@ export class PlayerComponent implements AfterViewInit, OnDestroy {
 
   onError(): void {
     this.error.set('La lecture de ce fichier audio a échoué.');
+  }
+
+  onBalance(event: Event): void {
+    this.engine.setBalance(Number((event.target as HTMLInputElement).value));
+  }
+
+  resetBalance(): void {
+    this.engine.setBalance(0);
   }
 
   ngOnDestroy(): void {

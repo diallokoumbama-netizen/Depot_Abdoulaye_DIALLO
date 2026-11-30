@@ -1,0 +1,14 @@
+<div class="meters" role="group" aria-label="Vu-mètres stéréo">
+  <div class="meter">
+    <span class="channel">G</span>
+    <div class="bar" role="meter" aria-label="Niveau du canal gauche" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="percent(left())">
+      <div class="mask" [style.width.%]="100 - percent(left())"></div>
+    </div>
+  </div>
+  <div class="meter">
+    <span class="channel">D</span>
+    <div class="bar" role="meter" aria-label="Niveau du canal droit" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="percent(right())">
+      <div class="mask" [style.width.%]="100 - percent(right())"></div>
+    </div>
+  </div>
+</div>

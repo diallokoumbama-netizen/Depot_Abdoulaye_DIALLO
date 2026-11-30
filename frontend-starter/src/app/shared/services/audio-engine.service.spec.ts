@@ -17,9 +17,17 @@ class FakeAudioContext {
   state: 'suspended' | 'running' | 'closed' = 'suspended';
   destination = new FakeNode();
   source = new FakeNode();
-  analyser = new FakeAnalyser();
+  panner = Object.assign(new FakeNode(), { pan: { value: 0 } });
+  splitter = new FakeNode();
+  analysers: FakeAnalyser[] = []; // dans l'ordre de création : principal, gauche, droit
   createMediaElementSource = vi.fn(() => this.source);
-  createAnalyser = vi.fn(() => this.analyser);
+  createStereoPanner = vi.fn(() => this.panner);
+  createChannelSplitter = vi.fn(() => this.splitter);
+  createAnalyser = vi.fn(() => {
+    const analyser = new FakeAnalyser();
+    this.analysers.push(analyser);
+    return analyser;
+  });
   resume = vi.fn(async () => {
     this.state = 'running';
   });
@@ -44,14 +52,19 @@ describe('AudioEngineService', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it('construit le graphe source → analyseur → sortie', () => {
+  it('construit le graphe source → balance → analyseur → sortie, avec deux analyseurs de canaux', () => {
     service.attach(audio);
     const ctx = FakeAudioContext.last;
+    const [main, left, right] = ctx.analysers;
 
     expect(ctx.createMediaElementSource).toHaveBeenCalledWith(audio);
-    expect(ctx.source.connect).toHaveBeenCalledWith(ctx.analyser);
-    expect(ctx.analyser.connect).toHaveBeenCalledWith(ctx.destination);
-    expect(ctx.analyser.fftSize).toBe(2048);
+    expect(ctx.source.connect).toHaveBeenCalledWith(ctx.panner);
+    expect(ctx.panner.connect).toHaveBeenCalledWith(main);
+    expect(main.connect).toHaveBeenCalledWith(ctx.destination);
+    expect(ctx.panner.connect).toHaveBeenCalledWith(ctx.splitter);
+    expect(ctx.splitter.connect).toHaveBeenCalledWith(left, 0);
+    expect(ctx.splitter.connect).toHaveBeenCalledWith(right, 1);
+    expect(main.fftSize).toBe(2048);
     expect(service.ready()).toBe(true);
   });
 
@@ -96,7 +109,6 @@ describe('AudioEngineService', () => {
 
     expect(data.length).toBe(2048);
     expect(data[0]).toBe(200);
-    expect(FakeAudioContext.last.analyser.getByteTimeDomainData).toHaveBeenCalled();
   });
 
   it('lit le spectre (frequencyBinCount valeurs) depuis l’analyseur', () => {
@@ -106,5 +118,46 @@ describe('AudioEngineService', () => {
 
     expect(data.length).toBe(1024);
     expect(data[0]).toBe(100);
+  });
+
+  describe('balance', () => {
+    it('applique la balance au panoramique et la limite entre -1 et 1', () => {
+      service.attach(audio);
+      const { panner } = FakeAudioContext.last;
+
+      service.setBalance(-0.4);
+      expect(panner.pan.value).toBe(-0.4);
+      expect(service.balance()).toBe(-0.4);
+
+      service.setBalance(3);
+      expect(panner.pan.value).toBe(1);
+
+      service.setBalance(-2);
+      expect(panner.pan.value).toBe(-1);
+    });
+
+    it('mémorise la balance choisie avant le branchement et l’applique ensuite', () => {
+      service.setBalance(0.5);
+      service.attach(audio);
+
+      expect(FakeAudioContext.last.panner.pan.value).toBe(0.5);
+    });
+  });
+
+  describe('niveaux (vu-mètres)', () => {
+    it('retourne 0 avant le branchement', () => {
+      expect(service.getLevels()).toEqual({ left: 0, right: 0 });
+    });
+
+    it('mesure chaque canal séparément', () => {
+      service.attach(audio);
+      const [, , right] = FakeAudioContext.last.analysers;
+      right.getByteTimeDomainData.mockImplementation((array: Uint8Array) => array.fill(128));
+
+      const levels = service.getLevels();
+
+      expect(levels.left).toBeCloseTo(0.5625, 3); // (200 - 128) / 128
+      expect(levels.right).toBe(0);
+    });
   });
 });
