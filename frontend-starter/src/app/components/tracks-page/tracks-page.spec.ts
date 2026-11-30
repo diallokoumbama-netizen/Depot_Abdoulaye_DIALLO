@@ -55,6 +55,12 @@ describe('TracksPageComponent', () => {
     );
   });
 
+  it('affiche le nombre total de pistes renvoyé par l’API', () => {
+    const component = TestBed.createComponent(TracksPageComponent).componentInstance;
+
+    expect(component.totalTracks()).toBe(1);
+  });
+
   it('affiche une action de suppression dans chaque carte', () => {
     const fixture = TestBed.createComponent(TracksPageComponent);
     fixture.detectChanges();

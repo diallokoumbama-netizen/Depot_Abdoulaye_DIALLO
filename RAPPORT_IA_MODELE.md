@@ -136,3 +136,45 @@ L'inspection du code confirme le câblage des formulaires et des appels HTTP, ma
 - Pourquoi le guard protège la navigation côté interface mais ne remplace jamais les contrôles d'autorisation du backend.
 - Où sont traités les erreurs HTTP et comment un 401 sur une route protégée nettoie la session.
 - Quelles preuves Network sont nécessaires et comment les produire sans révéler de secret.
+
+ TP 4 5 6
+# REPORT – Amélioration du lecteur audio (WebAudio)
+
+## Objectif
+Remplacer le lecteur `<audio controls>` simple par un lecteur WebAudio (visualisations, balance, égaliseur, effets).
+
+## Mission 1 – Architecture et branchement WebAudio
+**Fait**
+- `AudioEngineService` : crée l'`AudioContext` et le graphe `<audio> → source → AnalyserNode → sortie`.
+- `PlayerComponent` (`<app-player>`) : affiche le lecteur ; il reçoit `src` et `title` en entrée.
+- `TracksPageComponent` utilise `<app-player>` à la place de la balise `<audio>`.
+
+**Choix techniques**
+- Le service est fourni par le composant (`providers`) : un moteur par lecteur, détruit avec lui.
+- `createMediaElementSource` n'est appelé qu'une fois par élément `<audio>` (sinon erreur du navigateur).
+- Le contexte démarre « suspended » : on le reprend à l'événement `play` (action de l'utilisateur).
+- Aucun changement de backend : le `Blob` de la piste est déjà servi en same-origin.
+
+**Tests** (Vitest + TestBed, `AudioContext` simulé car absent de jsdom)
+- Service : graphe construit, pas de double branchement, `resume` conditionnel, `dispose`.
+- Composant : titre affiché, moteur branché, reprise à `play`, message d'erreur.
+
+**Résultats** : à compléter après `npm test`.
+
+## Mission 2 – Forme d'onde et analyseur de fréquences
+**Fait**
+- `AudioEngineService` : `getWaveform()` (échantillons temporels) et `getFrequencies()` (spectre), lus depuis l'`AnalyserNode`.
+- `visualizer-draw.ts` : fonctions pures `waveformPoints()` et `barHeights()` qui transforment les données audio en points et en hauteurs de barres.
+- `VisualizerComponent` : deux `<canvas>` (onde et spectre) redessinés en boucle avec `requestAnimationFrame`, intégrés dans `<app-player>`.
+
+**Choix techniques**
+- Calcul (fonctions pures, testables) séparé du dessin (canvas, difficile à tester).
+- Onde : 2048 échantillons réduits à 600 points (largeur du canvas). Spectre : 48 barres, moyenne par groupe de bandes, seule la première moitié du spectre est affichée (les aigus extrêmes bougent peu).
+- La boucle d'animation est arrêtée dans `ngOnDestroy` (`cancelAnimationFrame`) pour éviter une fuite.
+
+**Tests**
+- `visualizer-draw.spec.ts` : positions des points (silence, max, min), nombre de points, hauteurs de barres, cas vides.
+- `audio-engine.service.spec.ts` : lecture de l'onde et du spectre, tableaux vides avant branchement.
+- `visualizer.spec.ts` : deux canvas, dessin à chaque image, arrêt de l'animation à la destruction.
+
+**Résultats** : à compléter après `npm test`.

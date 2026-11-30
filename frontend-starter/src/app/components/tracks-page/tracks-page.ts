@@ -2,6 +2,7 @@ import { Component, ElementRef, inject, OnDestroy, signal, ViewChild } from '@an
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { PlayerComponent } from '../player/player';
 import { Track } from '../../shared/models/track.model';
 import { TrackService } from '../../shared/services/track.service';
 
@@ -16,7 +17,7 @@ const ALLOWED_AUDIO_TYPES = new Set([
 ]);
 
 @Component({
-  imports: [ReactiveFormsModule, MatSnackBarModule],
+  imports: [ReactiveFormsModule, MatSnackBarModule, PlayerComponent],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
 })
@@ -26,6 +27,7 @@ export class TracksPageComponent implements OnDestroy {
   @ViewChild('fileInput') private fileInput?: ElementRef<HTMLInputElement>;
 
   readonly tracks = signal<Track[]>([]);
+  readonly totalTracks = signal(0);
   readonly page = signal(1);
   readonly pages = signal(1);
   readonly loading = signal(false);
@@ -77,6 +79,7 @@ export class TracksPageComponent implements OnDestroy {
     this.service.list(this.page(), 5, this.search.value).subscribe({
       next: (response) => {
         this.tracks.set(response.items);
+        this.totalTracks.set(response.total);
         this.pages.set(response.pages);
         this.finishLoad();
       },
@@ -220,6 +223,18 @@ export class TracksPageComponent implements OnDestroy {
 
   formatSize(bytes: number): string {
     return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
+  }
+
+  formatAudioType(mimeType: string): string {
+    switch (mimeType) {
+      case 'audio/mpeg': return 'MP3';
+      case 'audio/wav':
+      case 'audio/x-wav': return 'WAV';
+      case 'audio/ogg': return 'OGG';
+      case 'audio/mp4':
+      case 'audio/x-m4a': return 'M4A';
+      default: return mimeType.replace('audio/', '').toUpperCase();
+    }
   }
 
   formatDate(value: string): string {

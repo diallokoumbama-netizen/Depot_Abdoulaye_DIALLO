@@ -1,0 +1,8 @@
+<section class="audio-player" aria-label="Lecteur audio">
+  <h3>En cours de lecture : {{ title() }}</h3>
+  <app-visualizer />
+  <audio #audio [src]="src()" controls autoplay (play)="onPlay()" (error)="onError()"></audio>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+</section>

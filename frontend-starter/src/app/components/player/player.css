@@ -1,0 +1,23 @@
+.audio-player {
+  display: grid;
+  gap: 0.8rem;
+  width: 100%;
+}
+
+.audio-player h3 {
+  margin: 0;
+  color: var(--text, #f0eff4);
+  font-size: 0.95rem;
+  letter-spacing: -0.02em;
+}
+
+.audio-player audio {
+  width: 100%;
+  min-height: 2.6rem;
+  accent-color: var(--accent, #d4fa57);
+}
+
+.error {
+  margin: 0;
+  color: var(--danger, #ff727d);
+}
