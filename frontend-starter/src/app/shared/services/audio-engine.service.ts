@@ -32,6 +32,7 @@ export class AudioEngineService {
   readonly balance = signal(0);
   /** Gain en dB de chaque bande de l'égaliseur (même ordre que EQ_BANDS). */
   readonly eqGains = signal<number[]>(EQ_BANDS.map(() => 0));
+  readonly eqEnabled = signal(true);
 
   attach(element: HTMLAudioElement): void {
     // createMediaElementSource ne peut être appelé qu'une fois par élément <audio>
@@ -47,7 +48,7 @@ export class AudioEngineService {
       filter.type = band.type;
       filter.frequency.value = band.frequency;
       filter.Q.value = 1;
-      filter.gain.value = this.eqGains()[index];
+      filter.gain.value = this.eqEnabled() ? this.eqGains()[index] : 0;
       return filter;
     });
 
@@ -116,7 +117,14 @@ export class AudioEngineService {
     const gain = clampGain(value);
     this.eqGains.update((gains) => gains.map((current, i) => (i === index ? gain : current)));
     const filter = this.filters[index];
-    if (filter) filter.gain.value = gain;
+    if (filter) filter.gain.value = this.eqEnabled() ? gain : 0;
+  }
+
+  setEqEnabled(enabled: boolean): void {
+    this.eqEnabled.set(enabled);
+    this.filters.forEach((filter, index) => {
+      filter.gain.value = enabled ? this.eqGains()[index] : 0;
+    });
   }
 
   resetEq(): void {

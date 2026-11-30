@@ -1,19 +1,10 @@
 <fieldset class="equalizer">
   <legend>Égaliseur</legend>
+  <app-toggle-switch label="Égaliseur" [checked]="enabled()" (checkedChange)="toggleEq($event)" />
   <div class="bands">
     @for (band of bands; track band.frequency; let i = $index) {
       <div class="band">
-        <output>{{ gainText(i) }}</output>
-        <!-- min, max et step sont écrits en dur (même valeurs que EQ_MIN_GAIN, EQ_MAX_GAIN) pour être appliqués avant la valeur -->
-        <input
-          type="range"
-          min="-12"
-          max="12"
-          step="0.5"
-          [value]="gains()[i]"
-          (input)="onGain(i, $event)"
-          [attr.aria-label]="'Gain de la bande ' + bandLabel(band)"
-        />
+        <app-slider-control [label]="'Gain de la bande ' + bandLabel(band)" [value]="gains()[i]" [min]="-12" [max]="12" [step]="0.5" [display]="gainText(i)" (valueChange)="engineGain(i, $event)" />
         <span class="freq">{{ bandLabel(band) }}</span>
       </div>
     }

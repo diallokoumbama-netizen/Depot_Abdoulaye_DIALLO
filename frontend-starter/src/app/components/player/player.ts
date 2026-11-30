@@ -4,10 +4,11 @@ import { balanceLabel } from '../../shared/utils/audio-math';
 import { EqualizerComponent } from '../equalizer/equalizer';
 import { VisualizerComponent } from '../visualizer/visualizer';
 import { VuMeterComponent } from '../vu-meter/vu-meter';
+import { RotaryControlComponent } from '../../shared/widgets/rotary-control';
 
 @Component({
   selector: 'app-player',
-  imports: [VisualizerComponent, VuMeterComponent, EqualizerComponent],
+  imports: [VisualizerComponent, VuMeterComponent, EqualizerComponent, RotaryControlComponent],
   providers: [AudioEngineService],
   templateUrl: './player.html',
   styleUrl: './player.css',
@@ -42,6 +43,8 @@ export class PlayerComponent implements AfterViewInit, OnDestroy {
   resetBalance(): void {
     this.engine.setBalance(0);
   }
+
+  setBalance(value: number): void { this.engine.setBalance(value); }
 
   ngOnDestroy(): void {
     this.engine.dispose();

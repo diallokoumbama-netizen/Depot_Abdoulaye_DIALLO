@@ -3,8 +3,7 @@
   <app-visualizer />
   <app-vu-meter />
   <div class="balance">
-    <label for="balance">Balance : {{ balanceText() }}</label>
-    <input id="balance" type="range" min="-1" max="1" step="0.01" [value]="balance()" (input)="onBalance($event)" />
+    <app-rotary-control label="Balance" [value]="balance()" [min]="-1" [max]="1" [step]="0.01" [display]="balanceText()" (valueChange)="setBalance($event)" />
     <button type="button" (click)="resetBalance()" [disabled]="balance() === 0">Centrer</button>
   </div>
   <app-equalizer />

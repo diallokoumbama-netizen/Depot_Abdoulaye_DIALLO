@@ -11,10 +11,4 @@ legend { padding: 0 0.4rem; font-size: 0.85rem; color: var(--muted, #aaa6b5); }
 .band { display: grid; justify-items: center; gap: 0.35rem; font-size: 0.8rem; }
 .band output { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
 /* Curseur vertical : les graves en bas, le gain positif vers le haut */
-.band input[type='range'] {
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 1.6rem;
-  height: 8rem;
-  accent-color: var(--accent, #d4fa57);
-}
+.band app-slider-control { min-height: 10rem; }
