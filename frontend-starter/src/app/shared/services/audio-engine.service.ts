@@ -16,6 +16,14 @@ export class AudioEngineService {
   private context?: AudioContext;
   private source?: MediaElementAudioSourceNode;
   private filters: BiquadFilterNode[] = [];
+  private toneFilter?: BiquadFilterNode;
+  private waveshaper?: WaveShaperNode;
+  private delay?: DelayNode;
+  private delayFeedback?: GainNode;
+  private reverb?: ConvolverNode;
+  private reverbDry?: GainNode;
+  private reverbWet?: GainNode;
+  private effectOutput?: GainNode;
   private panner?: StereoPannerNode;
   private splitter?: ChannelSplitterNode;
   private leftAnalyser?: AnalyserNode;
@@ -33,6 +41,11 @@ export class AudioEngineService {
   /** Gain en dB de chaque bande de l'égaliseur (même ordre que EQ_BANDS). */
   readonly eqGains = signal<number[]>(EQ_BANDS.map(() => 0));
   readonly eqEnabled = signal(true);
+  readonly reverbMix = signal(0);
+  readonly distortionAmount = signal(0);
+  readonly delayTime = signal(0);
+  readonly filterCutoff = signal(20000);
+  readonly filterResonance = signal(0.1);
 
   attach(element: HTMLAudioElement): void {
     // createMediaElementSource ne peut être appelé qu'une fois par élément <audio>
@@ -56,6 +69,25 @@ export class AudioEngineService {
     panner.pan.value = this.balance();
     this.panner = panner;
 
+    this.toneFilter = context.createBiquadFilter();
+    this.toneFilter.type = 'lowpass';
+    this.toneFilter.frequency.value = this.filterCutoff();
+    this.toneFilter.Q.value = this.filterResonance();
+    this.waveshaper = context.createWaveShaper();
+    this.waveshaper.curve = this.makeDistortionCurve(this.distortionAmount());
+    this.waveshaper.oversample = '2x';
+    this.delay = context.createDelay(2);
+    this.delay.delayTime.value = this.delayTime();
+    this.delayFeedback = context.createGain();
+    this.delayFeedback.gain.value = this.delayTime() === 0 ? 0 : 0.25;
+    this.reverb = context.createConvolver();
+    this.reverb.buffer = this.makeImpulse(context, 1.8, 2.2);
+    this.reverbDry = context.createGain();
+    this.reverbWet = context.createGain();
+    this.reverbDry.gain.value = 1 - this.reverbMix();
+    this.reverbWet.gain.value = this.reverbMix();
+    this.effectOutput = context.createGain();
+
     this.analyser = context.createAnalyser();
     this.analyser.fftSize = 2048;
 
@@ -65,11 +97,24 @@ export class AudioEngineService {
     this.rightAnalyser = context.createAnalyser();
     this.rightAnalyser.fftSize = 256;
 
-    // source → filtre 1 → filtre 2 → … → filtre 5 → balance
+    // source → EQ → filtre → distorsion → delay → reverb → balance
     this.source.connect(this.filters[0]);
     this.filters.forEach((filter, index) => {
       filter.connect(index < this.filters.length - 1 ? this.filters[index + 1] : panner);
     });
+    const eqOutput = this.filters[this.filters.length - 1];
+    eqOutput.disconnect();
+    eqOutput.connect(this.toneFilter);
+    this.toneFilter.connect(this.waveshaper);
+    this.waveshaper.connect(this.delay);
+    this.delay.connect(this.delayFeedback);
+    this.delayFeedback.connect(this.delay);
+    this.delay.connect(this.reverbDry);
+    this.delay.connect(this.reverb);
+    this.reverb.connect(this.reverbWet);
+    this.reverbDry.connect(this.effectOutput);
+    this.reverbWet.connect(this.effectOutput);
+    this.effectOutput.connect(panner);
     panner.connect(this.analyser);
     this.analyser.connect(context.destination);
     panner.connect(this.splitter);
@@ -127,6 +172,12 @@ export class AudioEngineService {
     });
   }
 
+  setReverbMix(value: number): void { const mix = this.clamp(value, 0, 1); this.reverbMix.set(mix); if (this.reverbDry) this.reverbDry.gain.value = 1 - mix; if (this.reverbWet) this.reverbWet.gain.value = mix; }
+  setDistortionAmount(value: number): void { const amount = this.clamp(value, 0, 1); this.distortionAmount.set(amount); if (this.waveshaper) this.waveshaper.curve = this.makeDistortionCurve(amount); }
+  setDelayTime(value: number): void { const time = this.clamp(value, 0, 1); this.delayTime.set(time); if (this.delay) this.delay.delayTime.value = time; if (this.delayFeedback) this.delayFeedback.gain.value = time === 0 ? 0 : 0.25; }
+  setFilterCutoff(value: number): void { const cutoff = this.clamp(value, 20, 20000); this.filterCutoff.set(cutoff); if (this.toneFilter) this.toneFilter.frequency.value = cutoff; }
+  setFilterResonance(value: number): void { const resonance = this.clamp(value, 0.1, 20); this.filterResonance.set(resonance); if (this.toneFilter) this.toneFilter.Q.value = resonance; }
+
   resetEq(): void {
     EQ_BANDS.forEach((_, index) => this.setEqGain(index, 0));
   }
@@ -139,6 +190,7 @@ export class AudioEngineService {
   dispose(): void {
     this.source?.disconnect();
     this.filters.forEach((filter) => filter.disconnect());
+    this.toneFilter?.disconnect(); this.waveshaper?.disconnect(); this.delay?.disconnect(); this.delayFeedback?.disconnect(); this.reverb?.disconnect(); this.reverbDry?.disconnect(); this.reverbWet?.disconnect(); this.effectOutput?.disconnect();
     this.panner?.disconnect();
     this.analyser?.disconnect();
     this.splitter?.disconnect();
@@ -146,6 +198,7 @@ export class AudioEngineService {
     this.context = undefined;
     this.source = undefined;
     this.filters = [];
+    this.toneFilter = undefined; this.waveshaper = undefined; this.delay = undefined; this.delayFeedback = undefined; this.reverb = undefined; this.reverbDry = undefined; this.reverbWet = undefined; this.effectOutput = undefined;
     this.panner = undefined;
     this.analyser = undefined;
     this.splitter = undefined;
@@ -163,4 +216,8 @@ export class AudioEngineService {
     analyser.getByteTimeDomainData(this.levelData);
     return rmsLevel(this.levelData);
   }
+
+  private clamp(value: number, min: number, max: number): number { return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min; }
+  private makeDistortionCurve(amount: number): Float32Array<ArrayBuffer> { const curve = new Float32Array(new ArrayBuffer(44100 * Float32Array.BYTES_PER_ELEMENT)); const drive = amount * 400; for (let i = 0; i < curve.length; i++) { const x = (i * 2) / curve.length - 1; curve[i] = drive === 0 ? x : ((3 + drive) * x * 20 * Math.PI / 180) / (Math.PI + drive * Math.abs(x)); } return curve; }
+  private makeImpulse(context: AudioContext, duration: number, decay: number): AudioBuffer { const length = Math.floor(context.sampleRate * duration); const buffer = context.createBuffer(2, length, context.sampleRate); for (let channel = 0; channel < 2; channel++) { const data = buffer.getChannelData(channel); for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay); } return buffer; }
 }

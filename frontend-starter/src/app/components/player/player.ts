@@ -5,10 +5,11 @@ import { EqualizerComponent } from '../equalizer/equalizer';
 import { VisualizerComponent } from '../visualizer/visualizer';
 import { VuMeterComponent } from '../vu-meter/vu-meter';
 import { RotaryControlComponent } from '../../shared/widgets/rotary-control';
+import { EffectsPanelComponent } from '../effects-panel/effects-panel';
 
 @Component({
   selector: 'app-player',
-  imports: [VisualizerComponent, VuMeterComponent, EqualizerComponent, RotaryControlComponent],
+  imports: [VisualizerComponent, VuMeterComponent, EqualizerComponent, RotaryControlComponent, EffectsPanelComponent],
   providers: [AudioEngineService],
   templateUrl: './player.html',
   styleUrl: './player.css',

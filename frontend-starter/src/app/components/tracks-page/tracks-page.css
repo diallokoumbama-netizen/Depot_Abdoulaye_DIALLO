@@ -181,6 +181,11 @@
   gap: 1.25rem;
 }
 
+.upload-panel { display: grid; align-content: start; }
+.library-panel { min-width: 0; }
+.now-playing { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+.now-playing app-player { display: block; }
+
 .panel {
   min-width: 0;
   padding: clamp(1.15rem, 2.2vw, 1.8rem);
@@ -595,6 +600,8 @@
 }
 
 .now-playing {
+  width: 100%;
+  box-sizing: border-box;
   margin-top: 1.5rem;
   padding: 1rem;
   background: color-mix(in srgb, var(--accent) 4%, var(--surface-raised));

@@ -1,7 +1,7 @@
 <div class="studio-page">
   <section class="studio-hero" aria-labelledby="studio-title">
     <div class="hero-copy">
-      <p class="eyebrow"><span class="status-dot"></span> GUITAR PRACTICE CLOUD <span>/</span> STUDIO</p>
+      <p class="eyebrow"><span class="status-dot"></span> GUITAR PRACTICE CLOUD KOUMBAMA<span>/</span> STUDIO</p>
       <h1 id="studio-title">Fais sonner<br /><span>tes idées.</span></h1>
       <p class="hero-description">
         Tes backing tracks, ton espace de travail. Importe un morceau et lance ta prochaine session.
@@ -182,18 +182,18 @@
         <button type="button" (click)="go(page() + 1)" [disabled]="page() === pages() || loading()" aria-label="Page suivante">→</button>
       </nav>
 
-      @if (audioLoading()) {
-        <p class="loading-state" role="status"><span class="loading-dot"></span> Préparation du morceau…</p>
-      }
-      @if (audioError()) {
-        <p class="feedback error" role="alert">{{ audioError() }}</p>
-      }
-      @if (audioUrl()) {
-        <section class="now-playing" aria-label="Lecteur audio actif">
-          <div class="now-playing-heading"><span class="playing-indicator"></span> EN COURS DE LECTURE</div>
-          <app-player [src]="audioUrl()" [title]="currentTrack()?.title ?? ''" />
-        </section>
-      }
     </section>
   </div>
+  @if (audioLoading()) {
+    <p class="loading-state" role="status"><span class="loading-dot"></span> Préparation du morceau…</p>
+  }
+  @if (audioError()) {
+    <p class="feedback error" role="alert">{{ audioError() }}</p>
+  }
+  @if (audioUrl()) {
+    <section class="now-playing" aria-label="Lecteur audio actif">
+      <div class="now-playing-heading"><span class="playing-indicator"></span> EN COURS DE LECTURE</div>
+      <app-player [src]="audioUrl()" [title]="currentTrack()?.title ?? ''" />
+    </section>
+  }
 </div>

@@ -1,4 +1,6 @@
-.visualizer { display: grid; gap: 0.75rem; margin: 1rem 0; }
+.visualizer { position: relative; display: grid; gap: 0.75rem; margin: 1rem 0; padding: .6rem; overflow: hidden; border-radius: 12px; background: #070b16; }
+.shader-background { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .9; pointer-events: none; }
 figure { margin: 0; }
-canvas { display: block; width: 100%; height: auto; border-radius: 8px; }
+figure:not(.shader-background) { position: relative; z-index: 1; }
+figure canvas:not(.shader-background) { display: block; width: 100%; height: auto; border-radius: 8px; background: #0b1220aa; }
 figcaption { font-size: 0.8rem; opacity: 0.7; margin-top: 0.25rem; }
