@@ -1,6 +1,5 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioEngineService } from '../../shared/services/audio-engine.service';
 import { PlayerComponent } from './player';
 
@@ -12,6 +11,9 @@ describe('PlayerComponent', () => {
     dispose: vi.fn(),
     setBalance: vi.fn(),
     balance: signal(0),
+    eqGains: signal([0, 0, 0, 0, 0]),
+    setEqGain: vi.fn(),
+    resetEq: vi.fn(),
     getWaveform: vi.fn(() => new Uint8Array(0)),
     getFrequencies: vi.fn(() => new Uint8Array(0)),
     getLevels: vi.fn(() => ({ left: 0, right: 0 })),
@@ -60,6 +62,10 @@ describe('PlayerComponent', () => {
 
   it('affiche les vu-mètres stéréo', () => {
     expect(fixture.nativeElement.querySelectorAll('[role="meter"]').length).toBe(2);
+  });
+
+  it('affiche l’égaliseur à 5 bandes', () => {
+    expect(fixture.nativeElement.querySelectorAll('.equalizer input[type="range"]').length).toBe(5);
   });
 
   it('envoie la valeur du curseur de balance au moteur', () => {

@@ -1,0 +1,20 @@
+.equalizer {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border, #393743);
+  border-radius: 12px;
+}
+legend { padding: 0 0.4rem; font-size: 0.85rem; color: var(--muted, #aaa6b5); }
+.bands { display: flex; justify-content: space-around; gap: 0.5rem; }
+.band { display: grid; justify-items: center; gap: 0.35rem; font-size: 0.8rem; }
+.band output { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+/* Curseur vertical : les graves en bas, le gain positif vers le haut */
+.band input[type='range'] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 1.6rem;
+  height: 8rem;
+  accent-color: var(--accent, #d4fa57);
+}

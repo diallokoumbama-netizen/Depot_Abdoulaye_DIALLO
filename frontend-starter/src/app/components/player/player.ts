@@ -1,12 +1,13 @@
 import { AfterViewInit, Component, computed, ElementRef, inject, input, OnDestroy, signal, viewChild } from '@angular/core';
 import { AudioEngineService } from '../../shared/services/audio-engine.service';
 import { balanceLabel } from '../../shared/utils/audio-math';
+import { EqualizerComponent } from '../equalizer/equalizer';
 import { VisualizerComponent } from '../visualizer/visualizer';
 import { VuMeterComponent } from '../vu-meter/vu-meter';
 
 @Component({
   selector: 'app-player',
-  imports: [VisualizerComponent, VuMeterComponent],
+  imports: [VisualizerComponent, VuMeterComponent, EqualizerComponent],
   providers: [AudioEngineService],
   templateUrl: './player.html',
   styleUrl: './player.css',

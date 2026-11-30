@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioEngineService } from './audio-engine.service';
 
 class FakeNode {
@@ -12,6 +11,12 @@ class FakeAnalyser extends FakeNode {
   getByteTimeDomainData = vi.fn((array: Uint8Array) => array.fill(200));
   getByteFrequencyData = vi.fn((array: Uint8Array) => array.fill(100));
 }
+class FakeFilter extends FakeNode {
+  type = '';
+  frequency = { value: 0 };
+  Q = { value: 0 };
+  gain = { value: 0 };
+}
 class FakeAudioContext {
   static last: FakeAudioContext;
   state: 'suspended' | 'running' | 'closed' = 'suspended';
@@ -19,8 +24,14 @@ class FakeAudioContext {
   source = new FakeNode();
   panner = Object.assign(new FakeNode(), { pan: { value: 0 } });
   splitter = new FakeNode();
+  filters: FakeFilter[] = []; // égaliseur, de la bande la plus grave à la plus aiguë
   analysers: FakeAnalyser[] = []; // dans l'ordre de création : principal, gauche, droit
   createMediaElementSource = vi.fn(() => this.source);
+  createBiquadFilter = vi.fn(() => {
+    const filter = new FakeFilter();
+    this.filters.push(filter);
+    return filter;
+  });
   createStereoPanner = vi.fn(() => this.panner);
   createChannelSplitter = vi.fn(() => this.splitter);
   createAnalyser = vi.fn(() => {
@@ -52,13 +63,17 @@ describe('AudioEngineService', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it('construit le graphe source → balance → analyseur → sortie, avec deux analyseurs de canaux', () => {
+  it('construit le graphe source → égaliseur → balance → analyseur → sortie', () => {
     service.attach(audio);
     const ctx = FakeAudioContext.last;
     const [main, left, right] = ctx.analysers;
 
     expect(ctx.createMediaElementSource).toHaveBeenCalledWith(audio);
-    expect(ctx.source.connect).toHaveBeenCalledWith(ctx.panner);
+    expect(ctx.source.connect).toHaveBeenCalledWith(ctx.filters[0]);
+    for (let i = 0; i < 4; i++) {
+      expect(ctx.filters[i].connect).toHaveBeenCalledWith(ctx.filters[i + 1]);
+    }
+    expect(ctx.filters[4].connect).toHaveBeenCalledWith(ctx.panner);
     expect(ctx.panner.connect).toHaveBeenCalledWith(main);
     expect(main.connect).toHaveBeenCalledWith(ctx.destination);
     expect(ctx.panner.connect).toHaveBeenCalledWith(ctx.splitter);
@@ -94,6 +109,7 @@ describe('AudioEngineService', () => {
 
     expect(ctx.close).toHaveBeenCalled();
     expect(ctx.source.disconnect).toHaveBeenCalled();
+    expect(ctx.filters[0].disconnect).toHaveBeenCalled();
     expect(service.ready()).toBe(false);
   });
 
@@ -158,6 +174,62 @@ describe('AudioEngineService', () => {
 
       expect(levels.left).toBeCloseTo(0.5625, 3); // (200 - 128) / 128
       expect(levels.right).toBe(0);
+    });
+  });
+
+  describe('égaliseur', () => {
+    it('crée 5 filtres configurés (type, fréquence, gain à 0 dB)', () => {
+      service.attach(audio);
+      const { filters } = FakeAudioContext.last;
+
+      expect(filters.map((filter) => filter.type)).toEqual([
+        'lowshelf',
+        'peaking',
+        'peaking',
+        'peaking',
+        'highshelf',
+      ]);
+      expect(filters.map((filter) => filter.frequency.value)).toEqual([60, 250, 1000, 4000, 12000]);
+      expect(filters.every((filter) => filter.gain.value === 0)).toBe(true);
+    });
+
+    it('applique le gain d’une bande et le limite entre -12 et +12 dB', () => {
+      service.attach(audio);
+      const { filters } = FakeAudioContext.last;
+
+      service.setEqGain(1, 6);
+      expect(filters[1].gain.value).toBe(6);
+      expect(service.eqGains()[1]).toBe(6);
+
+      service.setEqGain(1, 40);
+      expect(filters[1].gain.value).toBe(12);
+
+      service.setEqGain(1, -40);
+      expect(filters[1].gain.value).toBe(-12);
+    });
+
+    it('ignore une bande inexistante', () => {
+      service.setEqGain(9, 5);
+
+      expect(service.eqGains()).toEqual([0, 0, 0, 0, 0]);
+    });
+
+    it('mémorise les gains choisis avant le branchement et les applique ensuite', () => {
+      service.setEqGain(0, 4);
+      service.attach(audio);
+
+      expect(FakeAudioContext.last.filters[0].gain.value).toBe(4);
+    });
+
+    it('resetEq() remet toutes les bandes à 0 dB', () => {
+      service.attach(audio);
+      service.setEqGain(0, 5);
+      service.setEqGain(4, -7);
+
+      service.resetEq();
+
+      expect(service.eqGains()).toEqual([0, 0, 0, 0, 0]);
+      expect(FakeAudioContext.last.filters.every((filter) => filter.gain.value === 0)).toBe(true);
     });
   });
 });
