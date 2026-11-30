@@ -9,11 +9,27 @@ describe('PlayerComponent', () => {
     attach: vi.fn(),
     resume: vi.fn().mockResolvedValue(undefined),
     dispose: vi.fn(),
-    setBalance: vi.fn(),
+    // balance
     balance: signal(0),
+    setBalance: vi.fn(),
+    // égaliseur
     eqGains: signal([0, 0, 0, 0, 0]),
+    eqEnabled: signal(true),
     setEqGain: vi.fn(),
+    setEqEnabled: vi.fn(),
     resetEq: vi.fn(),
+    // effets
+    reverbMix: signal(0),
+    distortionAmount: signal(0),
+    delayTime: signal(0),
+    filterCutoff: signal(20000),
+    filterResonance: signal(0.1),
+    setReverbMix: vi.fn(),
+    setDistortionAmount: vi.fn(),
+    setDelayTime: vi.fn(),
+    setFilterCutoff: vi.fn(),
+    setFilterResonance: vi.fn(),
+    // analyse
     getWaveform: vi.fn(() => new Uint8Array(0)),
     getFrequencies: vi.fn(() => new Uint8Array(0)),
     getLevels: vi.fn(() => ({ left: 0, right: 0 })),
@@ -64,16 +80,17 @@ describe('PlayerComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('[role="meter"]').length).toBe(2);
   });
 
-  it('affiche l’égaliseur à 5 bandes', () => {
+  it('affiche l’égaliseur à 5 bandes et le panneau d’effets à 5 curseurs', () => {
     expect(fixture.nativeElement.querySelectorAll('.equalizer input[type="range"]').length).toBe(5);
+    expect(fixture.nativeElement.querySelectorAll('.effects-panel input[type="range"]').length).toBe(5);
   });
 
-  it('envoie la valeur du curseur de balance au moteur', () => {
-    const slider: HTMLInputElement = fixture.nativeElement.querySelector('#balance');
-    slider.value = '-0.5';
-    slider.dispatchEvent(new Event('input'));
+  it('règle la balance avec le bouton rotatif (flèches du clavier)', () => {
+    const knob: HTMLElement = fixture.nativeElement.querySelector('.balance .knob');
 
-    expect(engine.setBalance).toHaveBeenCalledWith(-0.5);
+    knob.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+
+    expect(engine.setBalance).toHaveBeenCalledWith(0.01);
   });
 
   it('décrit la balance et permet de la recentrer', () => {
@@ -83,7 +100,7 @@ describe('PlayerComponent', () => {
     engine.balance.set(-0.5);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.balance label')?.textContent).toContain('Gauche 50 %');
+    expect(fixture.nativeElement.querySelector('.balance output')?.textContent).toContain('Gauche 50 %');
     expect(button.disabled).toBe(false);
 
     button.click();

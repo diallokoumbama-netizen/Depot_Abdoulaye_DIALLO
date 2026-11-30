@@ -7,13 +7,16 @@ describe('EqualizerComponent', () => {
   let fixture: ComponentFixture<EqualizerComponent>;
   const engine = {
     eqGains: signal([0, 0, 0, 0, 0]),
+    eqEnabled: signal(true),
     setEqGain: vi.fn(),
+    setEqEnabled: vi.fn(),
     resetEq: vi.fn(),
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
     engine.eqGains.set([0, 0, 0, 0, 0]);
+    engine.eqEnabled.set(true);
     TestBed.configureTestingModule({
       imports: [EqualizerComponent],
       providers: [{ provide: AudioEngineService, useValue: engine }],
@@ -50,8 +53,18 @@ describe('EqualizerComponent', () => {
   });
 
   it('remet l’égaliseur à plat avec « Réinitialiser »', () => {
-    fixture.nativeElement.querySelector('button').click();
+    const buttons: HTMLButtonElement[] = [...fixture.nativeElement.querySelectorAll('button')];
+    buttons.find((button) => button.textContent?.includes('Réinitialiser'))?.click();
 
     expect(engine.resetEq).toHaveBeenCalled();
+  });
+
+  it('désactive l’égaliseur avec l’interrupteur', () => {
+    const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('[role="switch"]');
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+
+    toggle.click();
+
+    expect(engine.setEqEnabled).toHaveBeenCalledWith(false);
   });
 });

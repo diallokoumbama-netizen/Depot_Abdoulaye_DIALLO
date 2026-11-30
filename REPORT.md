@@ -1,78 +1,82 @@
-# Rapport – Refonte de Guitar Practice Cloud
+# Rapport – Guitar Practice Cloud (TP4, TP5, TP6)
 
-## Objectif
+## 1. Objectif
+Dans la continuité du prototype (gestion des utilisateurs, upload / download de fichiers), nous avons choisi l'option **« Improve audio player »** du sujet du TP4 : transformer le lecteur audio natif en un lecteur WebAudio complet (visualisations, mixage, égaliseur, effets), avec une interface de studio. Le backend et le contrat HTTP (`API_CONTRACT.md`) restent inchangés.
 
-Donner une identité visuelle de studio musical au frontend et mieux mettre en valeur l’import, la bibliothèque de backing tracks et le lecteur Web Audio, en suivant les pistes de travail du sujet TP4. Le contrat HTTP et le backend restent inchangés.
+## 2. Discussion préalable avec l'assistant IA
+Conformément au sujet, quatre points ont été discutés avant l'implémentation :
+- **Fonctionnalités** : forme d'onde, spectre temps réel, vu-mètres stéréo, balance, égaliseur, effets (reverb, distorsion, delay, filtre), widgets personnalisés, animation de fond en bonus.
+- **Interface** : un lecteur sous la bibliothèque, organisé en zones : visualisation, contrôle du niveau et de la balance, traitement du son (égaliseur et effets), lecture.
+- **Implémentation** : WebAudio API (graphe de nœuds), un service Angular pour la logique audio, des composants pour l'affichage, des fonctions pures pour les calculs afin de les tester facilement.
+- **Découpage** : six missions successives, chacune avec ses tests.
 
-## Fonctionnalités réalisées
+## 3. Refonte de l'interface
+- En-tête « GPC Studio » avec navigation active et contrôle de thème (sombre / clair, mémorisé dans `localStorage`, appliqué par `data-theme` sur `<html>` et des variables CSS dans `styles.css`).
+- Page des pistes en deux espaces : import d'un morceau et bibliothèque (recherche, pagination serveur, suppression, validation du format, limite d'upload à 25 Mo).
+- Affichage du total de pistes fourni par l'API (`Page<Track>.total`), des métadonnées et des états de chargement, d'erreur et de bibliothèque vide.
 
-- Refonte de l’en-tête avec une marque GPC Studio, une navigation active et un contrôle de thème.
-- Nouveau thème sombre de studio, avec une variante claire conservée, des contrastes renforcés et une mise en page adaptée aux petits écrans.
-- Réorganisation de la page des pistes en deux espaces : import d’un morceau et bibliothèque consultable.
-- Affichage du nombre total de pistes fourni par l’API, des métadonnées et d’états de chargement, d’erreur et de bibliothèque vide.
-- Remplacement du lecteur audio natif seul par le composant `<app-player>` déjà présent. La lecture affiche le lecteur, la forme d’onde et le spectre en temps réel.
-- Conservation de la recherche, de la pagination, de la suppression, de la validation du format et de la limite d’upload à 25 Mo.
-- Ajout d’un test vérifiant l’affichage du total renvoyé par l’API.
+## 4. Le lecteur audio WebAudio
 
-## Choix techniques
+### Graphe audio final
+```
+<audio> → source → égaliseur (5 filtres) → filtre (cutoff / résonance) → distorsion → delay (+ feedback)
+        → reverb (sec / mouillé) → balance (StereoPanner) ─┬→ analyseur (onde + spectre) → haut-parleurs
+                                                           └→ séparateur de canaux ─┬→ analyseur gauche (vu-mètre G)
+                                                                                    └→ analyseur droit  (vu-mètre D)
+```
 
-- Réutilisation du `PlayerComponent`, de `AudioEngineService` et du visualiseur existants au lieu de réécrire le moteur audio.
-- Aucune nouvelle route HTTP et aucun changement backend : l’écran utilise les endpoints déjà définis dans `API_CONTRACT.md`.
-- Les données du compteur viennent de `Page<Track>.total`, plutôt que du nombre d’éléments visibles sur la page courante.
-- Les styles communs sont dans `frontend-starter/src/styles.css`; les styles du studio restent dans `tracks-page.css`.
+### Mission 1 – Architecture
+- `AudioEngineService` crée l'`AudioContext` et construit le graphe ; `PlayerComponent` (`<app-player>`) affiche le lecteur et remplace la balise `<audio>` de la page des pistes.
+- Choix : le service est fourni par le composant (un moteur par lecteur, détruit avec lui) ; `createMediaElementSource` n'est appelé qu'une fois par élément `<audio>` ; le contexte, « suspended » au départ, est repris à l'événement `play` (règle d'autoplay des navigateurs).
 
-## Fichiers touchés
+### Mission 2 – Forme d'onde et fréquences en temps réel
+- `getWaveform()` et `getFrequencies()` lisent un `AnalyserNode` ; `visualizer-draw.ts` transforme les données en points et en hauteurs de barres (fonctions pures) ; `VisualizerComponent` dessine deux `<canvas>` avec `requestAnimationFrame`, arrêté dans `ngOnDestroy`.
 
-- `frontend-starter/src/styles.css`
-- `frontend-starter/src/app/components/app/app.html`
-- `frontend-starter/src/app/components/app/app.ts`
-- `frontend-starter/src/app/components/tracks-page/tracks-page.html`
-- `frontend-starter/src/app/components/tracks-page/tracks-page.css`
-- `frontend-starter/src/app/components/tracks-page/tracks-page.ts`
-- `frontend-starter/src/app/components/tracks-page/tracks-page.spec.ts`
-- `frontend-starter/src/app/components/player/player.css`
+### Mission 3 – Vu-mètres stéréo et balance
+- Un `ChannelSplitter` sépare les canaux gauche et droit, chacun mesuré par son propre analyseur (niveau RMS, `audio-math.ts`).
+- Affichage en décibels (-60 dB → 0 %, 0 dB → 100 %) car l'oreille perçoit le volume de façon logarithmique ; l'aiguille monte tout de suite et redescend progressivement (`smoothLevel`).
+- La balance utilise un `StereoPannerNode` (de -1 à 1) ; les vu-mètres sont placés après la balance pour refléter ce que l'on entend.
 
-## Vérifications
+### Mission 4 – Égaliseur graphique
+- 5 bandes (`equalizer.ts`) : 60 Hz (lowshelf), 250 Hz, 1 kHz, 4 kHz (peaking), 12 kHz (highshelf), gain de -12 à +12 dB.
+- Un interrupteur active ou désactive l'égaliseur : les gains réglés sont conservés et restaurés à la réactivation. Bouton « Réinitialiser ».
 
-- `npm.cmd run build` : compilation réussie.
-- `npm.cmd test` : 8 fichiers et 42 tests réussis.
-- Le runner jsdom affiche des avertissements `HTMLCanvasElement.getContext()` non implémenté pendant certains tests du visualiseur ; ils ne font pas échouer les tests.
-- Aperçu navigateur effectué sur la page `/tracks` avec une réponse API simulée : l’en-tête, l’import, le compteur, la recherche, les cartes et la pagination sont rendus.
+### Mission 5 – Effets paramétrables
+- **Filtre** passe-bas : fréquence de coupure de 20 Hz à 20 kHz, résonance (Q) de 0,1 à 20.
+- **Distorsion** : `WaveShaperNode` avec une courbe de 44 100 points, suréchantillonnage 2x.
+- **Delay** : `DelayNode` réglable de 0 à 1 s (maximum 2 s), avec un feedback à 25 %.
+- **Reverb** : `ConvolverNode` avec une réponse impulsionnelle synthétique (bruit à décroissance exponentielle, 1,8 s) et un réglage sec / mouillé.
+- Tous les réglages faits avant le branchement audio sont mémorisés (signaux) puis appliqués à la création du graphe.
 
-## Suite proposée à partir du sujet
+### Mission 6 – Widgets personnalisés et mise en page du lecteur
+- `SliderControlComponent` : curseur vertical avec libellé et valeur formatée (égaliseur et effets).
+- `ToggleSwitchComponent` : interrupteur accessible (`role="switch"`, `aria-checked`).
+- `RotaryControlComponent` : bouton rotatif réglable en faisant glisser la souris (pointer events) ou avec les flèches du clavier ; angle de -135° à +135° ; utilisé pour la balance.
+- Lecteur réorganisé : en-tête avec le titre, visualiseur, vu-mètres et balance, égaliseur et effets côte à côte, contrôles de lecture.
 
-1. Compléter le lecteur : vu-mètres stéréo, balance gauche/droite et contrôles de lecture personnalisés.
-2. Ajouter un égaliseur graphique puis des effets paramétrables, avec tests unitaires.
-3. Si le projet choisit le partage social, définir les règles public/privé et les parcours amis avant d’étendre le contrat HTTP et l’API.
+## 5. Tests unitaires (Vitest + jsdom)
+Les tests utilisent de faux nœuds WebAudio (jsdom n'implémente pas `AudioContext`) et `HttpTestingController` pour les appels HTTP.
 
-Ces pistes sont un plan de continuation, pas des fonctionnalités déjà livrées dans cette mission.
+| Fichier de test | Ce qu'il vérifie |
+|---|---|
+| `audio-engine.service.spec.ts` | construction du graphe complet, absence de double branchement, reprise du contexte, libération, balance, niveaux, égaliseur (gains, limites, interrupteur), effets (valeurs par défaut, limites, réglages mémorisés avant le branchement) |
+| `audio-math.spec.ts`, `equalizer.spec.ts` (utils), `visualizer-draw.spec.ts` | fonctions pures : niveau RMS, décibels, balance, gains, libellés, points de l'onde, barres du spectre |
+| `player.spec.ts`, `visualizer.spec.ts`, `vu-meter.spec.ts`, `equalizer.spec.ts` (composant), `effects-panel.spec.ts` | affichage, interactions, arrêt des animations à la destruction |
+| `slider-control.spec.ts`, `toggle-switch.spec.ts`, `rotary-control.spec.ts` | widgets : libellés, valeurs émises, accessibilité, clavier, glisser |
+| `track.service.spec.ts`, `auth.interceptor.spec.ts`, `register-page.spec.ts`, `tracks-page.spec.ts` | pagination et recherche, en-tête `Authorization`, formulaire d'inscription, page des pistes (TP1 à TP3) |
 
----
+**Résultat de la dernière exécution** : à renseigner avec la sortie de `npm test` (nombre de fichiers et de tests réussis).
 
-# Amélioration du lecteur audio (WebAudio) – option « Improve audio player » du TP4
+Le runner jsdom affiche des avertissements `HTMLCanvasElement.getContext() non implémenté` pendant certains tests ; ils ne font pas échouer les tests.
 
-## Discussion préalable avec l'assistant IA
-- **Fonctionnalités** : forme d'onde, spectre temps réel, vu-mètres stéréo, balance, égaliseur, effets (delay, distorsion, filtre, reverb), bonus visuel.
-- **Interface** : un lecteur sous la liste des pistes, avec une zone de visualisation, une zone de contrôles et un panneau de réglages.
-- **Implémentation** : WebAudio API (graphe de nœuds), un service Angular pour l'audio (`AudioEngineService`), des composants pour l'affichage, aucun changement de backend.
-- **Découpage** : une mission par fonctionnalité, chacune avec ses tests et une section dans ce rapport.
+## 6. Limites connues et pistes d'amélioration
+- **Delay** : le signal d'origine n'est pas conservé en parallèle du signal retardé ; avec un délai élevé, tout le morceau est décalé au lieu d'obtenir un écho. À corriger avec un mélange sec / écho.
+- **Animation de fond** (WebGL / shaders réagissant à la musique) : bonus du sujet, non réalisé.
+- Distorsion : la courbe de 44 100 points est recalculée à chaque mouvement du curseur ; on pourrait la réduire ou limiter la fréquence des mises à jour.
+- Idées : préréglages (presets) d'égaliseur et d'effets, mémorisation des réglages entre les morceaux, indicateur de crête sur les vu-mètres, courbe de réponse de l'égaliseur.
 
-## Mission 1 – Architecture et branchement WebAudio
-- `AudioEngineService` crée l'`AudioContext` et le graphe `<audio> → source → AnalyserNode → sortie`.
-- `PlayerComponent` (`<app-player>`) affiche le lecteur (entrées `src` et `title`) ; `TracksPageComponent` l'utilise à la place de la balise `<audio>`.
-- Choix : le service est fourni par le composant (un moteur par lecteur, détruit avec lui) ; `createMediaElementSource` n'est appelé qu'une fois par élément `<audio>` ; le contexte, « suspended » au départ, est repris à l'événement `play`.
-- Tests : graphe construit, pas de double branchement, `resume` conditionnel, `dispose`, titre affiché, message d'erreur.
-
-## Mission 2 – Forme d'onde et analyseur de fréquences
-- `getWaveform()` et `getFrequencies()` lisent l'`AnalyserNode` ; `visualizer-draw.ts` transforme ces données en points et en hauteurs de barres (fonctions pures) ; `VisualizerComponent` dessine deux `<canvas>` avec `requestAnimationFrame`.
-- Choix : calcul séparé du dessin pour pouvoir le tester ; 2048 échantillons réduits à 600 points ; 48 barres sur la première moitié du spectre ; animation arrêtée dans `ngOnDestroy`.
-- Tests : positions des points, hauteurs de barres, dessin à chaque image, arrêt de l'animation.
-
-## Mission 3 – Vu-mètres stéréo et balance gauche/droite
-- Graphe : `source → StereoPanner (balance) → analyseur principal → sortie`, et `StereoPanner → ChannelSplitter → un analyseur par canal` (gauche, droite).
-- `audio-math.ts` : `rmsLevel` (niveau efficace d'un canal), `smoothLevel` (descente progressive de l'aiguille), `levelToPercent` (échelle en décibels, -60 dB → 0 %, 0 dB → 100 %), `clampBalance`, `balanceLabel`.
-- `VuMeterComponent` : deux barres (G et D) mises à jour à chaque image ; `PlayerComponent` : curseur de balance (-1 à 1) et bouton « Centrer ».
-- Choix : les vu-mètres sont placés après la balance pour refléter ce que l'on entend ; échelle en décibels, car l'oreille perçoit le volume de façon logarithmique ; la balance choisie avant le branchement est mémorisée puis appliquée.
-- Tests : graphe construit (panner, splitter, deux analyseurs), balance limitée à [-1, 1], niveaux gauche et droite mesurés séparément, calculs de `audio-math`, vu-mètres (mise à jour, descente progressive, arrêt de l'animation), curseur et bouton de balance.
-
-**Résultats des tests** : à compléter après `npm test`.
+## 7. Fichiers principaux (dans `frontend-starter/src/app/`)
+- `shared/services/audio-engine.service.ts` : graphe audio et réglages.
+- `shared/utils/` : `audio-math.ts`, `equalizer.ts`, `visualizer-draw.ts`.
+- `shared/widgets/` : `slider-control.ts`, `toggle-switch.ts`, `rotary-control.ts`.
+- `components/` : `player`, `visualizer`, `vu-meter`, `equalizer`, `effects-panel`, `tracks-page`, `app`.
